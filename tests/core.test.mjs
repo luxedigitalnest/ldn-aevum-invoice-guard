@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AEVUM_CHAIN_ID, TUSD8, TRANSFER_TOPIC, address, amountUnits,
-  formatUnits, encodeTransfer, makeInvoice, topicAddress, txHash, verifyPayment } from "../src/core.mjs";
+  formatUnits, encodeTransfer, makeInvoice, topicAddress, txHash, verifyPayment, rpc } from "../src/core.mjs";
 
 const merchant = "0x1111111111111111111111111111111111111111";
 const payer = "0x2222222222222222222222222222222222222222";
 const hash = "0x" + "a".repeat(64);
-const invoice = makeInvoice({ ref: "LDN-001", merchant, amount: "25.50" });
+const invoice = makeInvoice({ ref: "LDN-001", merchant, payer, amount: "25.50" });
 function fixture() {
   const transaction = { hash, to: TUSD8, from: payer, value: "0x0", input: encodeTransfer(merchant, "25.5"), blockNumber: "0x64" };
   const receipt = { transactionHash: hash, status: "0x1", blockNumber: "0x64", logs: [
@@ -37,7 +37,7 @@ test("reject zero, negative, excess precision, exponent and grouping", () => {
 test("reject invalid merchant, zero, and reference", () => {
   assert.throws(() => address("0x123"), Error);
   assert.throws(() => address("0x" + "0".repeat(40)), Error);
-  assert.throws(() => makeInvoice({ merchant, amount: "1", ref: "<script>" }), Error);
+  assert.throws(() => makeInvoice({ merchant, payer, amount: "1", ref: "<script>" }), Error);
 });
 test("encode transfer uses 6 decimals without float", () => {
   assert.equal(encodeTransfer(merchant, "25.5"),
@@ -89,4 +89,18 @@ test("a normal status requires a matching event on the token itself", () => {
   const { receipt } = fixture();
   receipt.logs[0].address = payer;
   assert.equal(run({ receipt: { logs: receipt.logs } }).ok, false);
+});
+
+test("expected payer is mandatory and validated", () => {
+  for (const bad of [undefined, "", "0x123", "0x"+"0".repeat(40)]) assert.throws(() => makeInvoice({...invoice,payer:bad}));
+});
+test("reject actual sender different from independently expected payer even with matching event", () => {
+  const wrong="0x"+"3".repeat(40);
+  const {receipt}=fixture();
+  receipt.logs[0].topics[1]=topicAddress(wrong);
+  assert.match(run({transaction:{from:wrong},receipt}).reason,/Wrong intended payer/);
+});
+test("RPC denies signing, writes and alternate endpoint before network call", async () => {
+  for(const method of ["eth_sendTransaction","eth_sendRawTransaction","eth_requestAccounts","wallet_addEthereumChain","personal_sign"]) await assert.rejects(rpc(method),/Read-only RPC/);
+  await assert.rejects(rpc("eth_chainId",[],"https://example.invalid"),/Unexpected RPC endpoint/);
 });

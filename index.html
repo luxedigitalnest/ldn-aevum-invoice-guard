@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://rpc-test.qday.info; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#091527">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -44,19 +45,20 @@ footer{font-size:.85rem;color:#8ba5bf;padding-bottom:45px}
 <main>
 <section class="hero"><div class="kicker">Proof before payment confirmation</div>
 <h1>Stablecoin invoices, verified on-chain.</h1>
-<p class="intro">Create a transparent payment request for QDay Aevum’s <b>test-only tUSD8</b>. Share the invoice, pay through your own wallet, then independently verify the exact transfer and confirmations. No custody, no hidden approval, no real-money promises.</p></section>
+<p class="intro">Create a transparent payment request for QDay Aevum’s <b>test-only tUSD8</b>. Share the invoice, pay separately through your trusted wallet?s native interface, then independently verify the exact transfer and confirmations. No custody, no hidden approval, no real-money promises.</p></section>
 <div class="grid">
 <section class="panel" aria-labelledby="create-title">
 <h2 id="create-title">1. Create a test invoice</h2><p class="sub">The merchant controls this address. Verify it independently before using a wallet.</p>
 <label for="merchant">Merchant receiving address</label><input id="merchant" autocomplete="off" spellcheck="false" placeholder="0x…" required>
+<label for="payer">Expected payer address (confirm independently)</label><input id="payer" autocomplete="off" spellcheck="false" placeholder="0x?" required>
 <label for="amount">Amount (tUSD8 · 6 decimals)</label><input id="amount" inputmode="decimal" placeholder="25.50" required>
 <label for="reference">Local invoice reference</label><input id="reference" autocomplete="off" maxlength="48" placeholder="INV-2026-001" required>
 <div class="row actions"><button id="create" class="primary">Create invoice link</button><button id="copy" class="secondary" disabled>Copy link</button></div>
 <div id="create-result" class="out" aria-live="polite"></div>
 </section>
 <section class="panel" aria-labelledby="pay-title">
-<h2 id="pay-title">2. Pay or verify</h2><p class="sub">Use the generated link, or paste a transaction hash from the Aevum explorer. Only the wallet popup can approve a payment.</p>
-<div class="row"><button class="secondary" id="network">Add Aevum to wallet</button><button class="secondary" id="pay">Pay test tUSD8</button></div>
+<h2 id="pay-title">2. Verify a native-wallet payment</h2><p class="sub">This page never connects to or signs with any wallet. If a security warning appears, stop. Verify the intended payer and merchant independently. Use your trusted wallet?s own Send interface only on Aevum Testnet (44005), with the official test tUSD8 contract below. Paste the resulting transaction hash here.</p>
+<p class="small"><b>Official test token:</b> 0x456569838f1d43009A91ebA4263147Afd7233483</p>
 <label for="transaction">Aevum transaction hash</label><input id="transaction" autocomplete="off" spellcheck="false" placeholder="0x…">
 <div class="row actions"><button id="verify" class="primary">Verify on-chain payment</button><button id="explorer" class="secondary" disabled>View on explorer</button></div>
 <div id="pay-result" class="out" aria-live="polite"></div>
@@ -65,7 +67,7 @@ footer{font-size:.85rem;color:#8ba5bf;padding-bottom:45px}
 <section class="details" aria-label="Trust controls">
 <div class="detail"><strong>Exact payment</strong><span>Matches the official 6-decimal tUSD8 token, recipient, amount, payer and Transfer event — not just an explorer screenshot.</span></div>
 <div class="detail"><strong>Six confirmations</strong><span>Marks the receipt verified only after six observed blocks. Pending or wrong-chain transfers are never labeled paid.</span></div>
-<div class="detail"><strong>Open and inspectable</strong><span>Uses read-only JSON-RPC for proof; signing happens only if the payer explicitly clicks Pay in their wallet.</span></div>
+<div class="detail"><strong>Open and inspectable</strong><span>Uses a read-only JSON-RPC allowlist. No injected wallet selection, connection, network switch, allowance or transaction request.</span></div>
 </section>
 <p class="small" style="margin-top:25px"><b>Limitations:</b> The invoice reference is an off-chain label and is not embedded into an ERC-20 transfer. A valid payment proof does not prove identity, intention, invoice uniqueness, or irreversible finality. This experimental branch prevents reusing a verified transaction across invoice references within the same browser and origin. Clearing storage, using another device or changing origin bypasses this local history; merchants still need an authoritative shared ledger. This is a testnet demonstration, not a payment service.</p>
 </main>

@@ -1,4 +1,4 @@
-import { AEVUM_CHAIN_ID, AEVUM_RPC, AEVUM_EXPLORER, TUSD8, makeInvoice, encodeTransfer, verifyPayment, rpc, txHash } from "./core.mjs";
+import { AEVUM_CHAIN_ID, AEVUM_EXPLORER, TUSD8, makeInvoice, verifyPayment, rpc, txHash } from "./core.mjs";
 
 import { bindInBrowser } from "./settlement.mjs";
 
@@ -7,14 +7,13 @@ let invoice = null, link = "";
 const setOut = (id, message, kind = "") => {
   const e = $(id); e.dataset.kind = kind; e.textContent = message;
 };
-const details = () => makeInvoice({ merchant: $("merchant").value, amount: $("amount").value, ref: $("reference").value });
+const details = () => makeInvoice({ merchant: $("merchant").value, payer: $("payer").value, amount: $("amount").value, ref: $("reference").value });
 const short = s => s.slice(0, 8) + "…" + s.slice(-6);
 
-// Keep the visible invoice and proof synchronized, and serialize wallet/RPC operations.
-// The wallet remains the only authority that can sign.
+// Serialize read-only verification operations. No wallet provider is used.
 let busy = false;
-const operationControls = ["merchant", "amount", "reference", "transaction", "create", "network", "pay", "verify"];
-const selection = () => JSON.stringify(["merchant", "amount", "reference", "transaction"].map(id => $(id).value));
+const operationControls = ["merchant", "payer", "amount", "reference", "transaction", "create", "verify"];
+const selection = () => JSON.stringify(["merchant", "payer", "amount", "reference", "transaction"].map(id => $(id).value));
 function beginOperation() {
   if (busy) return false;
   busy = true;
@@ -33,7 +32,7 @@ function endOperation() {
 function ensureUnchanged(before) {
   if (selection() !== before) throw new Error("Invoice or transaction changed; verify the current details again");
 }
-for (const id of ["merchant", "amount", "reference", "transaction"]) {
+for (const id of ["merchant", "payer", "amount", "reference", "transaction"]) {
   $(id).addEventListener("input", () => {
     if (id !== "transaction") {
       link = "";
@@ -50,11 +49,12 @@ function loadLink() {
   const q = new URLSearchParams(location.search);
   if (!q.has("to")) return;
   $("merchant").value = q.get("to") || "";
+  $("payer").value = q.get("payer") || "";
   $("amount").value = q.get("amount") || "";
   $("reference").value = q.get("ref") || "";
   try {
     invoice = details();
-    setOut("create-result", "Loaded invoice " + invoice.ref + " · " + invoice.amount + " test tUSD8\nMerchant: " + invoice.merchant, "warn");
+    setOut("create-result", "Loaded invoice " + invoice.ref + " · " + invoice.amount + " test tUSD8\nExpected payer: " + invoice.payer + "\nMerchant: " + invoice.merchant, "warn");
   } catch (e) { setOut("create-result", "Invalid shared invoice: " + e.message, "error"); }
 }
 $("reference").value = "LDN-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-001";
@@ -64,10 +64,10 @@ $("create").addEventListener("click", () => {
   if (busy) return;
   try {
     invoice = details();
-    const q = new URLSearchParams({ to: invoice.merchant, amount: invoice.amount, ref: invoice.ref });
+    const q = new URLSearchParams({ to: invoice.merchant, payer: invoice.payer, amount: invoice.amount, ref: invoice.ref });
     link = location.origin + location.pathname + "?" + q.toString();
     $("copy").disabled = false;
-    setOut("create-result", "Invoice " + invoice.ref + " created.\nAmount: " + invoice.amount + " test tUSD8\nMerchant: " + invoice.merchant + "\nLink: " + link, "good");
+    setOut("create-result", "Invoice " + invoice.ref + " created.\nAmount: " + invoice.amount + " test tUSD8\nExpected payer: " + invoice.payer + "\nMerchant: " + invoice.merchant + "\nNetwork: Aevum Testnet 44005\nToken: " + TUSD8 + "\nSend using your trusted wallet native interface only.\nLink: " + link, "good");
   } catch (e) { link = ""; $("copy").disabled = true; setOut("create-result", e.message, "error"); }
 });
 $("copy").addEventListener("click", async () => {
@@ -75,42 +75,6 @@ $("copy").addEventListener("click", async () => {
   const copied = link;
   try { await navigator.clipboard.writeText(copied); if (link === copied) setOut("create-result", "Invoice link copied.\n" + copied, "good"); }
   catch { setOut("create-result", "Clipboard unavailable. Select and copy the link in the output above.", "warn"); }
-});
-$("network").addEventListener("click", async () => {
-  if (!beginOperation()) return;
-  try {
-    if (!window.ethereum) throw new Error("No compatible browser wallet. Install a trusted EIP-1193 wallet.");
-    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
-      chainId: "0xabe5", chainName: "QDay Aevum Testnet",
-      nativeCurrency: { name: "tQDAY Testnet", symbol: "tQDAY", decimals: 18 },
-      rpcUrls: [AEVUM_RPC], blockExplorerUrls: [AEVUM_EXPLORER]
-    }] });
-    setOut("pay-result", "Wallet network request completed. Inspect the network details inside your wallet.", "warn");
-  } catch (e) { setOut("pay-result", e.message, "error"); }
-  finally { endOperation(); }
-});
-$("pay").addEventListener("click", async () => {
-  if (!beginOperation()) return;
-  const before = selection();
-  try {
-    const requestedInvoice = details();
-    if (!window.ethereum) throw new Error("No EIP-1193 wallet found.");
-    const chain = await window.ethereum.request({ method: "eth_chainId" });
-    if (BigInt(chain) !== BigInt(AEVUM_CHAIN_ID)) throw new Error("Wallet is not on Aevum Testnet 44005. Switch manually first.");
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-    if (!accounts?.[0]) throw new Error("No wallet account approved.");
-    const currentChain = await window.ethereum.request({ method: "eth_chainId" });
-    if (BigInt(currentChain) !== BigInt(AEVUM_CHAIN_ID)) throw new Error("Wallet network changed; switch back to Aevum Testnet 44005 before retrying.");
-    ensureUnchanged(before);
-    const data = encodeTransfer(requestedInvoice.merchant, requestedInvoice.amount);
-    setOut("pay-result", "Review the upcoming WALLET transaction: " + requestedInvoice.amount + " TEST tUSD8 to " + requestedInvoice.merchant + ". Do not approve if anything differs.", "warn");
-    const hash = await window.ethereum.request({ method: "eth_sendTransaction",
-      params: [{ from: accounts[0], to: TUSD8, value: "0x0", data }] });
-    $("transaction").value = txHash(hash);
-    $("explorer").disabled = false;
-    setOut("pay-result", "Wallet submitted testnet transaction " + hash + ". Not paid until confirmed independently.", "warn");
-  } catch (e) { setOut("pay-result", "No payment proved: " + e.message, "error"); }
-  finally { endOperation(); }
 });
 $("verify").addEventListener("click", async () => {
   if (!beginOperation()) return;

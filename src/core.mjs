@@ -48,10 +48,11 @@ export function encodeTransfer(merchant, amount) {
 export function makeInvoice(raw) {
   if (!raw || typeof raw !== "object") throw new Error("Invoice details required");
   const merchant = address(raw.merchant);
+  const payer = address(raw.payer);
   const units = amountUnits(raw.amount);
   const ref = String(raw.ref || "").trim();
   if (!/^[a-zA-Z0-9_-]{3,48}$/.test(ref)) throw new Error("Reference must have 3–48 letters, digits, _ or -");
-  return { ref, merchant, amount: formatUnits(units), units: units.toString(), chainId: AEVUM_CHAIN_ID, token: TUSD8 };
+  return { ref, merchant, payer, amount: formatUnits(units), units: units.toString(), chainId: AEVUM_CHAIN_ID, token: TUSD8 };
 }
 
 function big(hex, label) {
@@ -76,6 +77,7 @@ export function verifyPayment(invoice, hash, transaction, receipt, latestBlock, 
   if (big(receipt.status || "0x0", "status") !== 1n) return fail("Transaction reverted");
   if (receipt.blockNumber !== transaction.blockNumber || !receipt.blockNumber) return fail("Inconsistent block");
   const from = address(transaction.from);
+  if (from !== i.payer) return fail("Wrong intended payer");
   const expectedFrom = topicAddress(from);
   const expectedTo = topicAddress(i.merchant);
   const expectedAmount = "0x" + BigInt(i.units).toString(16).padStart(64, "0");
@@ -100,6 +102,8 @@ export function verifyPayment(invoice, hash, transaction, receipt, latestBlock, 
 
 // No backend key or RPC write endpoint: only the wallet itself can sign.
 export async function rpc(method, params = [], url = AEVUM_RPC) {
+  if (!["eth_chainId","eth_getTransactionByHash","eth_getTransactionReceipt","eth_blockNumber","eth_getCode","eth_call","eth_getBalance"].includes(method)) throw new Error("Read-only RPC method required");
+  if (url !== AEVUM_RPC) throw new Error("Unexpected RPC endpoint");
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", method, params, id: 1 }) });
   if (!res.ok) throw new Error("RPC HTTP " + res.status);

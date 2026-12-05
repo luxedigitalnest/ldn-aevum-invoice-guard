@@ -12,6 +12,7 @@ const fixture={
 const origin='http://127.0.0.1:4173';
 async function verify(page,ref){
  await page.locator('#merchant').fill(merchant);
+ await page.locator('#payer').fill(payer);
  await page.locator('#amount').fill('0.001');
  await page.locator('#reference').fill(ref);
  await page.locator('#transaction').fill(hash);
@@ -71,30 +72,36 @@ test('pending verification locks controls and rejects a programmatic invoice cha
   await page.goto(origin+'/index.html');
   await verify(page,'INV-001');
   await expect(page.locator('#verify')).toBeDisabled();
-  await expect(page.locator('#pay')).toBeDisabled();
+  await expect(page.locator('#payer')).toBeDisabled();
   await expect(page.locator('#reference')).toBeDisabled();
   await page.locator('#reference').evaluate(el=>{el.value='INV-002';el.dispatchEvent(new Event('input',{bubbles:true}));});
   await expect(page.locator('#pay-result')).toContainText('Invoice or transaction changed');
   await expect(page.locator('#verify')).toBeEnabled();
   expect(await page.evaluate(()=>localStorage.getItem('ldn-aevum-invoice-bindings-v1'))).toBeNull();
 });
-test('wallet network change during account approval prevents transaction request',async({page})=>{
+test('read-only page never touches injected wallets and rejects a different payer',async({context,page})=>{
+  await mockReceipt(context);
   await page.addInitScript(()=>{
-    let calls=0;
     window.walletMethods=[];
-    window.ethereum={request:async({method})=>{
-      window.walletMethods.push(method);
-      if(method==='eth_chainId') return ++calls===1?'0xabe5':'0x1';
-      if(method==='eth_requestAccounts') return ['0x'+'b'.repeat(40)];
-      throw Error('Unexpected wallet call');
-    }};
+    window.ethereum={request:async({method})=>{window.walletMethods.push(method);throw Error('Wallet calls forbidden')}};
   });
   await page.goto(origin+'/index.html');
+  await expect(page.locator('#pay')).toHaveCount(0);
+  await expect(page.locator('#network')).toHaveCount(0);
   await page.locator('#merchant').fill(merchant);
+  await page.locator('#payer').fill('0x'+'c'.repeat(40));
   await page.locator('#amount').fill('0.001');
   await page.locator('#reference').fill('INV-001');
-  await page.locator('#pay').click();
-  await expect(page.locator('#pay-result')).toContainText('Wallet network changed');
-  await expect(page.locator('#pay')).toBeEnabled();
-  expect(await page.evaluate(()=>window.walletMethods)).toEqual(['eth_chainId','eth_requestAccounts','eth_chainId']);
+  await page.locator('#transaction').fill(hash);
+  await page.locator('#verify').click();
+  await expect(page.locator('#pay-result')).toContainText('Wrong intended payer');
+  expect(await page.evaluate(()=>window.walletMethods)).toEqual([]);
+  expect(await page.evaluate(()=>localStorage.getItem('ldn-aevum-invoice-bindings-v1'))).toBeNull();
+});
+test('shared invoice includes expected payer; missing payer cannot verify',async({page})=>{
+  await page.goto(origin+'/index.html?to='+merchant+'&amount=0.001&ref=INV-001');
+  await expect(page.locator('#create-result')).toContainText('Invalid shared invoice');
+  await page.locator('#payer').fill(payer);
+  await page.locator('#create').click();
+  await expect(page.locator('#create-result')).toContainText('payer='+payer);
 });
