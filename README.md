@@ -16,17 +16,17 @@ The **QDay Official Discord faucet** issued a one-time, free testnet allocation 
 
 ## What it does
 
-1. Merchant enters a **recipient EVM address**, exact positive **tUSD8** amount (maximum 6 decimal places), and a local invoice reference.
+1. Merchant enters independently confirmed **expected payer and recipient EVM addresses**, exact positive **tUSD8** amount (maximum 6 decimal places), and a local invoice reference.
 2. Browser generates a shareable, no-login invoice URL. This is a **request**, not a payment receipt.
-3. Payer opens it, reviews the merchant in their wallet and explicitly authorizes an **ERC-20 direct transfer** (not approval/transferFrom) on **QDay Aevum Testnet**. Our application **never** signs automatically or holds keys.
+3. Confirm the expected payer and merchant independently. Use the trusted wallet native Send interface separately on Aevum Testnet. This branch is strictly read-only: it does not connect to a wallet or request signatures, transfers, or network switches.
 4. Payer or merchant pastes the resulting Aevum transaction hash. The app independently requests `eth_chainId`, `eth_getTransactionByHash`, `eth_getTransactionReceipt` and `eth_blockNumber` from QDay's documented read-only RPC.
-5. The UI marks VERIFIED only if all match: chain ID 44005, official tUSD8 token, transaction hash, direct ERC-20 `transfer(merchant, exactUnits)` calldata, no native value, mined success receipt and matching on-chain `Transfer` event showing exact payer / merchant / 6-decimal amount, with **at least 6 block confirmations**. Missing/reverted/incorrect/immature transfers are never labeled paid.
+5. The UI marks VERIFIED only if all match: chain ID 44005, official tUSD8 token, transaction hash, direct ERC-20 `transfer(merchant, exactUnits)` calldata, no native value, mined success receipt and matching on-chain `Transfer` event showing independently specified expected payer / merchant / 6-decimal amount, with **at least 6 block confirmations**. Missing/reverted/incorrect/immature transfers are never labeled paid.
 
 No external npm dependencies, no backend custody, no access tokens, no analytics, no tracking cookies. This implementation is original; QDay's official network/token parameters are cited.
 
 ## Quick start
 
-Requires Node.js 22+; browser with an EIP-1193 EVM wallet is optional for read-only proof viewing.
+Requires Node.js 22+; no injected browser wallet is needed or used.
 
 ```sh
 npm test
@@ -52,7 +52,7 @@ Open **http://127.0.0.1:4173**. For live chain check, run `node scripts/prefligh
 ## Architecture
 
 ```text
-Merchant --(invoice URL: ref,to,amount)--> Payer
+Merchant --(invoice URL: ref,to,payer,amount)--> Payer
    |                                     |
    |                         explicit wallet confirmation
    |                                     v
@@ -78,7 +78,7 @@ The local invoice reference is **not** embedded in a standard token transfer. Th
 - Read-only network access may fail from a browser due to CORS or endpoint availability; such failure is shown as **unverified**, never assumed paid.
 - This app does not request allowance, `approve`, `transferFrom`, wallet seeds, private keys or wallet-exported secrets.
 - The application does not create a recipient account or choose an automatic merchant address. Only user-entered recipient addresses are used.
-- Security-sensitive actions are initiated only by a direct user click and wallet confirmation. A separate operator/owner must approve any actual testnet transfer.
+- Payment happens outside the verifier in a trusted native wallet with normal owner approval. Do not ignore a wallet security warning.
 
 ## Tests / validation
 
@@ -106,3 +106,14 @@ This is a **real negative test** against an existing faucet receipt, **not a mer
 **Submission deadline:** 11 December 2026 08:00 UTC. Selection of top 5 and prize assessment is discretionary, and any cash prize requires organizer validation.
 
 © 2026 LuxeDigitalNest. MIT license.
+
+
+## Draft security improvement — 24 November 2026
+
+The `local-invoice-reuse-guard` review branch adds a browser-local one-to-one invoice/transaction binding after successful on-chain verification. It serializes binding operations using Web Locks and fails closed when storage or locking is unavailable. An exact repeat is idempotent; the same transaction cannot be assigned to a different invoice, nor can the same merchant/reference be changed to a new amount or transaction. The local reference is still off-chain. Clearing browser storage, changing origin/device, or using a modified client bypasses this protection; a merchant still requires an authoritative shared ledger. Browser behavior was independently tested in [GitHub Actions run 45418668559](https://github.com/luxedigitalnest/ldn-aevum-invoice-guard/actions/runs/45418668559): one synthetic Playwright scenario passed, confirming binding, persistence after reload, and duplicate rejection in another tab of the same browser. This does not establish cross-device or merchant-wide settlement.
+
+Windows Node.js syntax check and `npm test` at commit `1ea82e5a40deb9a93f1014ee5d637a75ce1e8577` returned 26 passing tests, 0 failures, including 8 new binding tests. These are synthetic test fixtures, not actual settlement. No new wallet transaction was initiated. The live main branch and submitted BUIDL remain unchanged.
+
+## 5 December 2026 security hardening (draft)
+
+The original app depended on the default injected wallet and first account. Multiple providers could select an unintended payer; a wallet also displayed a phishing/wallet-draining warning for the original public origin. This warning is unresolved, not declared false positive. This revision removes all wallet-provider interactions and requires an explicit expected payer, including in the shared invoice and actual transaction verification. RPC methods and endpoint are read-only allowlisted. No real payment was sent in the security audit. Native-wallet payment is separate and requires normal review. Prior demo video is historical and does not depict this revision. Do not connect or sign through a flagged website. The local receipt binding limitation remains.
