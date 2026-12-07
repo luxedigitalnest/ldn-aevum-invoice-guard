@@ -1,6 +1,6 @@
 # LDN Invoice Guard — Aevum tUSD8 payment proof
 
-> **2026-11-22 verified update:** The [public Invoice Guard](https://luxedigitalnest.github.io/ldn-aevum-invoice-guard/), [original narrated 2m35s prototype demo](https://luxedigitalnest.github.io/ldn-aevum-invoice-guard/demo.html), 18 passing unit tests, and live Aevum read-only RPC checks are published. Original [DoraHacks BUIDL #51645](https://dorahacks.io/build/51645) has been **submitted and is under organizer review**; no prize has been awarded. The project wallet received **1 test tQDAY and 5 test tUSD8** via the official QDay Discord faucet, verified by successful chain 44005 receipts and token balances. **A real invoice-payment transaction has NOT yet been signed, settled or verified.** This remains an educational testnet prototype, **not production merchant checkout**.
+> **2026-11-22 verified update:** The [public Invoice Guard](https://luxedigitalnest.github.io/ldn-aevum-invoice-guard/), [original narrated 2m35s prototype demo](https://luxedigitalnest.github.io/ldn-aevum-invoice-guard/demo.html), 18 passing unit tests, and live Aevum read-only RPC checks are published. Original [DoraHacks BUIDL #51645](https://dorahacks.io/build/51645) has been **submitted and is under organizer review**; no prize has been awarded. The project wallet received **1 test tQDAY and 5 test tUSD8** via the official QDay Discord faucet, verified by successful chain 44005 receipts and token balances. **Historical November status: no invoice payment had been verified then. See the December 7 live testnet payment proof below.** This remains an educational testnet prototype, **not production merchant checkout**.
 
 An original, noncustodial **Invoice Payments / Confirmation of Payee** entry under development for [QDay Aevum Builder Challenge #1](https://qday.io/builder-challenge). Build period is Nov 16–Dec 11, **2026-12-11 08:00 UTC** cutoff.
 
@@ -12,7 +12,26 @@ The **QDay Official Discord faucet** issued a one-time, free testnet allocation 
 - [5 tUSD8 transfer](https://explorer-test.qday.info/tx/0x466bd69301104fc1d81c96737591197670c3a52861b43c9fc940fdd28ae8483d) — success `status=1`, same block, ERC-20 transfer event.
 - Independent JSON-RPC balance checks: native balance `1.0 tQDAY`; `balanceOf` on the official tUSD8 token contract returned `5000000` units / `5.0 tUSD8`; 720 confirmations were observed at testnet head `3857082`.
 
-**These receipts are faucet funding, not an invoice settlement.** Never present them as a successful merchant payment or claim tokens again for the same identity. The next genuine milestone is one explicit owner-authorized tUSD8 payment to a clearly confirmed merchant address, followed by proof of the exact recipient, amount, payer, Transfer event and at least six confirmations.
+**These receipts are faucet funding, not an invoice settlement.** Never present them as a successful merchant payment or claim tokens again for the same identity. That later milestone was verified on December 7, as documented below.
+
+
+## Live testnet payment proof — 7 December 2026
+
+The previously authorized native-wallet payment for off-chain invoice reference `LDN-QDAY-DEMO-20261205-001` was independently verified at 13:48:05 UTC. The public read-only verifier returned `verified` and 42 confirmations (required: six).
+
+| Field | Verified value |
+|---|---|
+| Chain | Aevum Testnet 44005 |
+| Transaction | [0x2fb5027cffeee9c7605435d78d7f226bdfe3e842f57bce30ed47a3da99935496](https://explorer-test.qday.info/tx/0x2fb5027cffeee9c7605435d78d7f226bdfe3e842f57bce30ed47a3da99935496) |
+| Block / observed head | 5115816 / 5115857 |
+| Payer | `0xadfc0cb6819bc49939b021e45b0d43306575e5d3` |
+| Merchant | `0x0d00c3e48020040b7e233db8460e0423aca4461f` |
+| Token | `0x456569838f1d43009a91eba4263147afd7233483` |
+| Amount | 1000 raw units = 0.001 test tUSD8 |
+| Actual fee | 62359000000000 wei = 0.000062359 test tQDAY |
+| Canonical block hash | `0x6e5cafc3446c1571a2120a34e96e8ed750fa7146f063d371c80c17ceebb35e2f` |
+
+Verification used the documented public RPC and matched the direct ERC-20 transfer, receipt, exact token/payer/merchant/amount, canonical block and confirmations. Payment was made separately in MetaMask's native Send interface after explicit owner approval, not through the web app. No real money was spent. The local invoice reference is off-chain; this is not proof of legal settlement or unique invoice allocation. The original November video remains historical. Browser verification of this new hash and a refreshed demo are separate outstanding tasks. The original BUIDL was updated and reloaded on December 7; no prize has been awarded.
 
 ## What it does
 
@@ -98,7 +117,7 @@ This is a **real negative test** against an existing faucet receipt, **not a mer
 - [x] Original documented code and deterministic verifier test suite (18 local tests passed Nov22).
 - [x] Live read-only QDay Aevum RPC check with real chain ID, official token bytecode and decimals.
 - [x] Public GitHub source and accessible static application.
-- [ ] **Actual owner-authorized testnet wallet transfer** with real tUSD8, confirmed on Aevum, transaction hash, screenshot and legitimate invoice mapping. Never sign on the user's behalf without owner approval.
+- [x] **Actual owner-authorized testnet wallet transfer** — independently verified 7 December with 42 confirmations; exact hash and off-chain invoice mapping above. Native wallet review was observed; browser proof and refreshed demo remain separate.
 - [ ] Browser smoke test and accessible UI review against a **real** transaction.
 - [ ] Genuine original 3–5-minute demo or equivalent organizer deliverable.
 - [x] DoraHacks **event registration and original project submission** — existing [BUIDL #51645](https://dorahacks.io/build/51645) is under organizer review. The prototype is accurately labeled; **not** represented as an end-to-end paid invoice.
@@ -116,4 +135,4 @@ Windows Node.js syntax check and `npm test` at commit `1ea82e5a40deb9a93f1014ee5
 
 ## 5 December 2026 security hardening (draft)
 
-The original app depended on the default injected wallet and first account. Multiple providers could select an unintended payer; a wallet also displayed a phishing/wallet-draining warning for the original public origin. This warning is unresolved, not declared false positive. This revision removes all wallet-provider interactions and requires an explicit expected payer, including in the shared invoice and actual transaction verification. RPC methods and endpoint are read-only allowlisted. No real payment was sent in the security audit. Native-wallet payment is separate and requires normal review. Prior demo video is historical and does not depict this revision. Do not connect or sign through a flagged website. The local receipt binding limitation remains.
+The original app depended on the default injected wallet and first account. Multiple providers could select an unintended payer; a wallet also displayed a phishing/wallet-draining warning for the original public origin. At the time of this draft the warning was unresolved. The classification review issue #320191 was closed December 6; existing origin permissions have not yet been reverified. This revision removes all wallet-provider interactions and requires an explicit expected payer, including in the shared invoice and actual transaction verification. RPC methods and endpoint are read-only allowlisted. No payment was sent during that historical security audit; the separately approved December 7 testnet payment is documented above. Native-wallet payment is separate and requires normal review. Prior demo video is historical and does not depict this revision. Do not connect or sign through a flagged website. The local receipt binding limitation remains.
